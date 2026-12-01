@@ -16,24 +16,27 @@ export default function ThreadForm() {
   const mutation = useMutation({
     mutationFn: (data) => createThread(data),
     onSuccess: () => {
-      // TODO 3: close the loop after a successful create.
-      // - invalidate the ["threads"] query so the list refetches
-      // - reset() the form so the fields clear for the next entry
+      // Refetch the list so the new thread shows up, then clear the form.
+      queryClient.invalidateQueries({ queryKey: ["threads"] });
+      reset();
     },
     onError: (error) => {
-      // TODO 4: route server errors back into the form.
-      // The server sends 400 with error.response.data.errors, e.g.
-      //   { title: "Title already taken" }
-      // - for each [field, message], call setError(field, { type: "server", message })
-      // - if there is no field detail, call
-      //   setError("root.server", { message: "Could not save. Please try again." })
+      // Show server validation errors inline under the matching field.
+      const fieldErrors = error.response?.data?.errors;
+      if (fieldErrors && typeof fieldErrors === "object" && Object.keys(fieldErrors).length > 0) {
+        Object.entries(fieldErrors).forEach(([field, message]) => {
+          setError(field, { type: "server", message });
+        });
+        return;
+      }
+      // No field detail (network error, 500, ...): show a form-wide message.
+      setError("root.server", { message: "Could not save. Please try again." });
     },
   });
 
-  // TODO 1: handleSubmit runs client validation first, then calls this with valid data.
-  // Fire the mutation here.
+  // handleSubmit runs client validation first, then calls this with valid data.
   const onSubmit = (data) => {
-    // call mutation.mutate(data)
+    mutation.mutate(data);
   };
 
   return (
@@ -59,9 +62,9 @@ export default function ThreadForm() {
       {/* Form-wide server error (not tied to a single field) */}
       {errors.root?.server && <p role="alert">{errors.root.server.message}</p>}
 
-      {/* TODO 2: disable this button while the mutation is pending, and show
-          "Creating…" instead of "Create thread". Read mutation.isPending. */}
-      <button type="submit">Create thread</button>
+      <button type="submit" disabled={mutation.isPending}>
+        {mutation.isPending ? "Creating…" : "Create thread"}
+      </button>
     </form>
   );
 }
